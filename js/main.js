@@ -22,18 +22,24 @@ const SAY = {
 
 let save = { reached: 0, deaths: 0, time: 0 };
 try { save = { ...save, ...JSON.parse(localStorage.getItem('idna') || '{}') }; } catch {}
+for (const k of ['reached', 'deaths', 'time']) if (!Number.isFinite(save[k]) || save[k] < 0) save[k] = 0;
+save.reached = Math.min(LEVELS.length, Math.floor(save.reached));
 const store = () => { try { localStorage.setItem('idna', JSON.stringify(save)); } catch {} };
 
 const cv = $('page'), g = cv.getContext('2d');
 let n = 0, L, w, state = 'off', stateT = 0, bits = [], shake = 0, stampText = '', walk = 0, scale = 1, dpr = 1, vw = FW, vh = FH, cam = { x: 0, y: 0 }, prev = { x: 0, y: 0 }, touchUI = false;
 const keys = { left: false, right: false }; let press = {};
 
-function note(t) { $('note').textContent = t; }
+let noteTimer;
+function note(t) {
+  $('note').textContent = matchMedia('(pointer:coarse)').matches ? t.replace('press E', 'tap Word') : t;
+  $('note').classList.toggle('show', !!t); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('show'), 5000);   // only fades on landscape phones
+}
 function load(i) {
   n = i; const def = i < LEVELS.length ? LEVELS[i] : BLANK;
   L = parseLevel(def); w = new World(L); bits = []; state = 'play'; stateT = 0; press = {};
   prev = { x: w.px, y: w.py }; cam.x = cam.y = NaN;
-  note(def.note);
+  note(def.note); if (!def.free) audio.playMusic();
   document.title = pageTitle(); idle = 0;
 }
 const pageTitle = () => n < LEVELS.length ? `Terms of Service, page ${n + 1} of ${LEVELS.length}` : 'I';
@@ -41,18 +47,22 @@ const pageTitle = () => n < LEVELS.length ? `Terms of Service, page ${n + 1} of 
 const IDLE = [[18, 'Silence constitutes acceptance.'], [30, 'You have been silent for thirty seconds. That is quite a lot of acceptance.'], [48, 'Take your time. It is ours now.']];
 let idle = 0;
 
+let overview = false;
 function fit() {
   if ($('game').hidden) return;
   const box = $('game').getBoundingClientRect(), css = getComputedStyle($('game'));
   let used = 0;
-  for (const id of ['bar', 'touch']) if (getComputedStyle($(id)).display !== 'none' && getComputedStyle($(id)).position !== 'absolute') used += $(id).offsetHeight + 10;
+  for (const id of ['bar', 'touch']) if (getComputedStyle($(id)).display !== 'none' && getComputedStyle($(id)).position !== 'absolute') used += $(id).offsetHeight ? $(id).offsetHeight + 10 : 0;
   const aw = box.width - parseFloat(css.paddingLeft) * 2, ah = box.height - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - used;
   scale = Math.min(aw / FW, ah / FH);
-  if (scale < .62) { scale = .72; }                      // small screens follow I around instead of shrinking the text
+  $('b-view').hidden = scale >= .62;
+  $('b-view').textContent = overview ? 'Zoom in' : 'Whole page';
+  if (scale < .62 && !overview) scale = .72;                      // small screens follow I around instead of shrinking the text
   vw = Math.min(FW, aw / scale); vh = Math.min(FH, ah / scale);
   dpr = Math.min(3, devicePixelRatio || 1);
   cv.width = Math.round(vw * scale * dpr); cv.height = Math.round(vh * scale * dpr);
   cv.style.width = vw * scale + 'px'; cv.style.height = vh * scale + 'px';
+  $('fin').style.top = cv.getBoundingClientRect().top + vh * scale * .1 + 'px';
 }
 addEventListener('resize', fit);
 
@@ -239,7 +249,7 @@ function collapse() {
 function showFin() {
   const m = Math.floor(save.time / 60), s = Math.floor(save.time % 60);
   $('fin-p').textContent = `You declined all ${LEVELS.length} pages in ${m}:${String(s).padStart(2, '0')}, with ${save.deaths} ${save.deaths === 1 ? 'breach' : 'breaches'} of contract. Nothing further is required of you. You may jump.`;
-  $('fin').hidden = false;
+  fit(); $('fin').hidden = false;
 }
 
 let last = 0, acc = 0; const DT = 1 / 60;
@@ -260,17 +270,20 @@ addEventListener('keydown', e => {
   if (k) { e.preventDefault(); touchUI = false; if (k === 'left' || k === 'right') keys[k] = true; else if (!e.repeat) press[k] = true; }
   else if (e.code === 'KeyR' && state === 'play') load(n);
   else if (e.code === 'KeyM') toggleSound();
-  else if (e.code === 'Escape') openContents();
+  else if (e.code === 'Escape') { e.preventDefault(); openContents(); }
 });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k in keys) keys[k] = false; });
 const letGo = () => { keys.left = keys.right = false; };
 addEventListener('blur', letGo);
+addEventListener('pagehide', () => { if (state !== 'off') store(); });
 document.addEventListener('visibilitychange', () => { letGo(); document.hidden ? audio.suspend() : audio.resume();
   if (state === 'off') return;
+  if (document.hidden) store();
   document.title = document.hidden ? 'You are still bound' : pageTitle(); });
 document.querySelectorAll('#touch button').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); touchUI = true; b.classList.add('on'); if (k in keys) keys[k] = true; else press[k] = true; });
+  b.addEventListener('pointerenter', e => { if (k in keys && e.buttons) { keys[k] = true; b.classList.add('on'); } });   // thumbs slide
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); touchUI = true; b.classList.add('on'); if (k in keys) keys[k] = true; else press[k] = true; });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { b.classList.remove('on'); if (k in keys) keys[k] = false; });
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
@@ -279,6 +292,7 @@ function toggleSound() { sound = !sound; audio.setMuted(!sound); $('b-sound').te
 $('b-sound').onclick = () => { toggleSound(); cv.focus(); };
 $('b-restart').onclick = () => { if (state === 'play') load(n); cv.focus(); };
 $('b-contents').onclick = openContents;
+$('b-view').onclick = () => { overview = !overview; fit(); cam.x = cam.y = NaN; cv.focus(); };
 function openContents() {
   if (state !== 'play') return; letGo();
   $('toc').replaceChildren(...LEVELS.map((l, i) => {
@@ -293,14 +307,14 @@ $('contents').addEventListener('close', () => cv.focus());
 
 /* ---------- the website ---------- */
 $('gate-n').textContent = LEVELS.length;
-const opened = performance.now();
+const opened = performance.now(); let leaving = false;
 $('agree').onclick = () => {
+  if (leaving) return;
   $('gate').hidden = true; $('agreed').hidden = false;
   $('agreed-p').textContent = `You accepted ${LEVELS.length} pages in ${((performance.now() - opened) / 1000).toFixed(1)} seconds without reading them. We have already begun.`;
   $('withdraw').focus();
 };
 $('withdraw').onclick = () => { $('agreed').hidden = true; $('gate').hidden = false; $('agree').disabled = true; $('agree').textContent = 'You already agreed'; $('agree').style.opacity = .5; $('decline').focus(); };
-let leaving = false;
 $('decline').onclick = async () => {
   if (leaving) return; leaving = true; audio.start(); await document.fonts.load('700 20px "Courier Prime"').catch(() => {});
   const i = $('the-i');
@@ -317,8 +331,9 @@ $('decline').onclick = async () => {
   fit(); load(save.reached >= LEVELS.length ? 0 : save.reached); fit(); cv.focus();
 };
 $('share').onclick = async () => {
+  cv.focus();
   const m = Math.floor(save.time / 60), s = String(Math.floor(save.time % 60)).padStart(2, '0');
-  const t = `I DO NOT AGREE\nDeclined ${LEVELS.length} pages of terms in ${m}:${s} with ${save.deaths} breaches of contract.\n${location.href.split(/[?#]/)[0]}`;
+  const t = `I DO NOT AGREE\nDeclined ${LEVELS.length} pages of terms in ${m}:${s} with ${save.deaths} ${save.deaths === 1 ? 'breach' : 'breaches'} of contract.\n${location.href.split(/[?#]/)[0]}`;
   try { await navigator.clipboard.writeText(t); $('share').textContent = 'Copied'; } catch { prompt('Copy this:', t); }
 };
 $('again').onclick = () => { save = { reached: 0, deaths: 0, time: 0 }; store(); location.reload(); };

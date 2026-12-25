@@ -61,4 +61,5 @@ function hold() {
     }
   }, 80);
 }
-export function endMusic() { clearInterval(timer); }
+export function endMusic() { clearInterval(timer); timer = 0; }
+export function playMusic() { if (ac && !timer) hold(); }
