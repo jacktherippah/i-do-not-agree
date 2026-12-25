@@ -6,12 +6,15 @@ That's you. The rest of the game takes place inside the contract. The words are 
 
 **Play: https://jacktherippah.github.io/i-do-not-agree/**
 
+![The I falls off the button, then steals words from the contract to escape it](play.gif)
+
 | | |
 |---|---|
 | Move | Arrow keys, or A and D |
 | Jump, if permitted | Space, W or Up |
 | Take or place a word | E, X or Enter |
 | Restart page | R |
+| Hint | H |
 | Sound | M |
 | Contents | Esc |
 
@@ -34,6 +37,7 @@ Write a page in the [drafting office](https://jacktherippah.github.io/i-do-not-a
 ```sh
 python3 -m http.server     # play locally at localhost:8000
 node tools/solve.mjs       # check every page
+node tools/routes.mjs      # rebuild the "Show me" demonstrations
 node tools/trace.mjs 9 4   # spoiler: the solver's route through page 9
 ```
 

@@ -14,7 +14,7 @@ const NOT = '[ NOT ]', NOT_ = '[     ]';
 
 export const LEVELS = [
 { title: 'Definitions', copy: 'white', acts: 1,
-  note: 'Stand on a boxed word and press E to strike it from the agreement. Please do not do this.',
+  note: 'Arrows walk, Space jumps, E strikes a boxed word from the agreement. Please do not strike anything.',
   map: page([
     [15, 3, '@'], [16, 2, `§1 HEREINAFTER THE SIGNATORY, I SHALL ${NOT} JUMP.`],
     [18, 24, 'any attempt to leave this page will be'],

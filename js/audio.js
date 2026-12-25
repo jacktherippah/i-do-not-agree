@@ -10,6 +10,7 @@ export function start() {
   hold();
 }
 export function setMuted(m) { muted = m; if (out) out.gain.setTargetAtTime(m ? 0 : .5, ac.currentTime, .02); }
+export const running = () => ac?.state === 'running';
 export const suspend = () => ac?.suspend(), resume = () => ac?.resume();
 
 function noise(dur, freq, vol, type = 'bandpass') {

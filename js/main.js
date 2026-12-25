@@ -1,5 +1,6 @@
 import { CW, CH, COLS, ROWS, W, H, TOP, parseLevel, World } from './engine.js';
 import * as Pages from './levels.js';
+import { HINTS } from './hints.js';
 import { unpack } from './draft-format.js';
 import * as audio from './audio.js';
 const { sfx } = audio, { LEVELS, BLANK } = Pages, APPENDIX = Pages.APPENDIX || [];
@@ -24,9 +25,9 @@ const SAY = {
   kill: 'Counsel has been held harmless, permanently.',
 };
 
-let save = { reached: 0, deaths: 0, time: 0, app: 0 };
+let save = { reached: 0, deaths: 0, time: 0, app: 0, advice: 0 };
 try { save = { ...save, ...JSON.parse(localStorage.getItem('idna') || '{}') }; } catch {}
-for (const k of ['reached', 'deaths', 'time', 'app']) if (!Number.isFinite(save[k]) || save[k] < 0) save[k] = 0;
+for (const k of ['reached', 'deaths', 'time', 'app', 'advice']) if (!Number.isFinite(save[k]) || save[k] < 0) save[k] = 0;
 save.reached = Math.min(LEVELS.length, Math.floor(save.reached));
 const store = () => { try { localStorage.setItem('idna', JSON.stringify(save)); } catch {} };
 
@@ -36,15 +37,15 @@ const keys = { left: false, right: false }; let press = {};
 
 let noteTimer;
 function note(t) {
-  $('note').textContent = matchMedia('(pointer:coarse)').matches ? t.replace('press E', 'tap Word') : t;
+  $('note').textContent = matchMedia('(pointer:coarse)').matches ? t.replace('Arrows walk, Space jumps, E strikes', '◀ ▶ walk, Jump jumps, Word strikes').replace('Press R', 'Tap Restart').replace('Press any key', 'Tap any control') : t;
   $('note').classList.toggle('show', !!t); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('show'), 5000);   // only fades on landscape phones
 }
 function load(i) {
   n = i; const def = defAt(i);
-  L = parseLevel(def); w = new World(L); bits = []; state = 'play'; stateT = 0; press = {};
+  L = parseLevel(def); w = new World(L); bits = []; state = 'play'; stateT = 0; press = {}; demo = null;
   prev = { x: w.px, y: w.py }; cam.x = cam.y = NaN;
   note(def.note); if (!def.free) audio.playMusic();
-  document.title = pageTitle(); idle = 0;
+  document.title = pageTitle(); idle = 0; labelCounsel();
 }
 const pageTitle = () => custom ? custom.title : n >= APP ? defAt(n).title : n < END ? `Terms of Service, page ${n + 1} of ${LEVELS.length}` : 'I';
 // Standing still is a legal act.
@@ -66,7 +67,8 @@ function fit() {
   dpr = Math.min(3, devicePixelRatio || 1);
   cv.width = Math.round(vw * scale * dpr); cv.height = Math.round(vh * scale * dpr);
   cv.style.width = vw * scale + 'px'; cv.style.height = vh * scale + 'px';
-  $('fin').style.top = cv.getBoundingClientRect().top + vh * scale * .1 + 'px';
+  $('fin').style.width = Math.min(480, vw * scale - 24) + 'px'; $('fin').classList.toggle('small', vh * scale < 440 || vw * scale < 330);
+  $('fin').style.top = cv.getBoundingClientRect().top + vh * scale * (vh * scale < 440 ? .03 : .1) + 'px';
 }
 addEventListener('resize', fit);
 
@@ -122,10 +124,12 @@ function stamp(t, x, y, size, col, rot, k = 1) {
   g.globalAlpha *= .88; g.strokeStyle = col; g.lineWidth = size * .09; g.strokeRect(-ww / 2, -size * .68, ww, size * 1.2); text(t, 0, size * .25, col, 'center'); g.restore();
 }
 
+let camT = 0;
 function draw(alpha) {
+  const now = performance.now(), ease = 1 - Math.exp(-9 * Math.min(.1, (now - camT) / 1000)); camT = now;
   const x = prev.x + (w.px - prev.x) * alpha, y = prev.y + (w.py - prev.y) * alpha;
   const tx = Math.max(-ML, Math.min(W + MR - vw, x - vw / 2)), ty = Math.max(-MT, Math.min(H + MB - vh, y - vh * .55));
-  cam.x = isNaN(cam.x) ? tx : cam.x + (tx - cam.x) * .14; cam.y = isNaN(cam.y) ? ty : cam.y + (ty - cam.y) * .14;
+  cam.x = isNaN(cam.x) ? tx : cam.x + (tx - cam.x) * ease; cam.y = isNaN(cam.y) ? ty : cam.y + (ty - cam.y) * ease;
   const k = scale * dpr; g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = DESK; g.fillRect(0, 0, vw, vh);
   const jx = shake && !calm ? (Math.random() - .5) * shake : 0, jy = shake && !calm ? (Math.random() - .5) * shake : 0;
   let slide = 0;
@@ -195,7 +199,7 @@ function draw(alpha) {
   if (L.def.cookies && state !== 'signed') drawCookies();
   if (tgt !== null && state === 'play') {
     const s = L.slots[tgt], word = w.words[tgt], t = `${touchUI ? 'Word' : 'E'}: ${w.held ? (word ? 'swap for ' + w.held : 'insert ' + w.held) : 'take ' + word}`;
-    font(15); const ww = g.measureText(t).width + 12, X = Math.max(0, Math.min(W - ww, (s.c + s.w / 2) * CW - ww / 2)), Y = (s.r + 1) * CH + 6;
+    font(15); const ww = g.measureText(t).width + 12, X = Math.max(0, Math.min(W - ww, (s.c + s.w / 2) * CW - ww / 2)), Y = w.py + 12 > s.r * CH + 15 ? s.r * CH - 20 : (s.r + 1) * CH + 6;   // never on top of I
     g.fillStyle = RED; g.fillRect(X, Y, ww, 20); text(t, X + 6, Y + 15, '#fff');
   }
   const mx = cam.x + vw / 2, my = cam.y + vh / 2, pop = calm ? 1 : 1 + Math.max(0, .16 - stateT) * 6;
@@ -217,15 +221,19 @@ function tick(dt) {
     prev = { x: w.px, y: w.py }; walk += Math.abs(w.vx) * dt * .11; if (!L.def.free && !custom && n < END) save.time += dt;
     const was = idle; idle = keys.left || keys.right || press.jump || press.act || L.def.free ? 0 : idle + dt;
     for (const [at, line] of IDLE) if (was < at && idle >= at) note(line);
-    w.step(dt, { left: keys.left, right: keys.right, jump: press.jump, act: press.act }); press = {};
+    if (demo && (keys.left || keys.right || press.jump || press.act)) { load(n); return; }
+    if (demo && stateT < .8) return;
+    if (demo) idle = 0;
+    w.step(dt, demo ? demoInput() : { left: keys.left, right: keys.right, jump: press.jump, act: press.act }); press = {};
     if (w.grounded && Math.abs(w.vx) > 60) { stepT -= dt; if (stepT <= 0) { stepT = .12; sfx.step(); } } else stepT = 0;
     for (const e of w.events.splice(0)) {
       sfx[e]?.();
-      if (SAY[e]) note(SAY[e]);
+      if (SAY[e]) note(e === 'nojump' && n === 0 && !custom && w.py > 17 * CH ? 'You have no right to jump, and the word you need is above you. Press R to start the page again.' : SAY[e]);
       if (e === 'take' || e === 'place') burst(w.px + 5, w.py + 22, INK);
       if (e === 'kill') burst(w.px + 5, w.py + 8, RED, 30);
-      if (e === 'die') { if (L.def.free) { load(n); return; } if (!custom && n < END) save.deaths++; store(); state = 'dead'; stateT = 0; shake = 14; burst(w.px + 5, w.py + 10, '#0b0f1c', 24); note(BREACH[w.dead]); }
+      if (e === 'die') { if (demo) { load(n); return; } if (L.def.free) { load(n); return; } if (!custom && n < END) save.deaths++; store(); state = 'dead'; stateT = 0; shake = 14; burst(w.px + 5, w.py + 10, '#0b0f1c', 24); note(BREACH[w.dead]); }
       if (e === 'win') {
+        if (demo) { load(n); note('That is how it is done. It does not count until you do it.'); return; }
         stateT = 0; if (custom) {} else if (n < END) save.reached = Math.max(save.reached, n + 1); else save.app = Math.max(save.app, n - APP + 1);
         store();
         if (!custom && n === END - 1) sign(); else { state = 'turn'; stampText = 'DECLINED'; setTimeout(() => sfx.stamp(), 90); }
@@ -256,6 +264,7 @@ function collapse() {
   setTimeout(() => { load(LEVELS.length); showFin(); }, 4300);
 }
 function showFin(kind) {
+  overview = false;
   const link = $('fin-more');
   $('fin-h').textContent = kind === 'custom' ? 'Declined.' : kind === 'appendix' ? 'Appendix removed.' : 'Agreement void.';
   $('share').hidden = !!kind; $('again').textContent = kind === 'custom' ? 'Decline it again' : 'Read it again';
@@ -266,7 +275,7 @@ function showFin(kind) {
     fit(); $('fin').hidden = false; return;
   }
   const m = Math.floor(save.time / 60), s = Math.floor(save.time % 60);
-  $('fin-p').textContent = `You declined all ${LEVELS.length} pages in ${m}:${String(s).padStart(2, '0')}, with ${save.deaths} ${save.deaths === 1 ? 'breach' : 'breaches'} of contract. Nothing further is required of you. You may jump.`;
+  $('fin-p').textContent = `You declined all ${LEVELS.length} pages in ${m}:${String(s).padStart(2, '0')}, with ${save.deaths} ${save.deaths === 1 ? 'breach' : 'breaches'} of contract. ${save.advice ? `You owe Counsel for ${save.advice} ${save.advice === 1 ? 'consultation' : 'consultations'}. ` : ''}Nothing further is required of you. You may jump.`;
   fit(); $('fin').hidden = false;
 }
 
@@ -280,15 +289,40 @@ function frame(t) {
 }
 requestAnimationFrame(frame);
 
+/* ---------- counsel ---------- */
+let asked = 0, askedOn = -1, demo = null, routes;
+async function askCounsel() {
+  if (state !== 'play' || demo) return;
+  const h = HINTS[L.def.title]; if (custom || !h) return;
+  if (askedOn !== n) { asked = 0; askedOn = n; }
+  if (n < END) { save.advice++; store(); }
+  if (asked < 2) { note(h[asked++]); idle = 0; labelCounsel(); return; }
+  try { routes ??= await (await fetch(new URL('./routes.json', import.meta.url))).json(); } catch { note('Counsel is in a meeting. Please try again.'); return; }
+  const path = routes.paths[L.def.title]; if (!path || state !== 'play') return;
+  load(n); demo = { path, i: 0, f: 0 }; note('A demonstration, not legal advice. Press any key to take over from the start.'); labelCounsel();
+}
+function labelCounsel() {
+  const b = $('b-counsel'); b.hidden = !!custom || !HINTS[L.def.title];
+  b.textContent = demo ? 'Demonstrating' : askedOn === n && asked >= 2 ? 'Show me' : askedOn === n && asked ? 'Another hint' : 'Ask Counsel';
+}
+function demoInput() {
+  const m = demo.path[demo.i]; if (m === undefined) return {};
+  const first = demo.f === 0; if (++demo.f >= routes.frames) { demo.f = 0; demo.i++; }
+  return { left: m.includes('L'), right: m.includes('R'), jump: first && m.includes('J'), act: first && m.includes('E') };
+}
+$('b-counsel').onclick = () => { askCounsel(); cv.focus(); };
+
 /* ---------- controls ---------- */
 const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyE: 'act', KeyX: 'act', Enter: 'act' };
 addEventListener('keydown', e => {
   if (state === 'off' || $('contents').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName === 'BUTTON') return;
   const k = KEY[e.code];
+  if (k && demo) { e.preventDefault(); load(n); return; }
   if (k) { e.preventDefault(); touchUI = false; if (k === 'left' || k === 'right') keys[k] = true; else if (!e.repeat) press[k] = true; }
   else if (e.code === 'KeyR' && state === 'play') load(n);
   else if (e.code === 'KeyM') toggleSound();
+  else if (e.code === 'KeyH') askCounsel();
   else if (e.code === 'Escape') { e.preventDefault(); openContents(); }
 });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k in keys) keys[k] = false; });
@@ -360,7 +394,7 @@ $('share').onclick = async () => {
 };
 $('again').onclick = () => {
   if (custom) { $('fin').hidden = true; load(0); cv.focus(); return; }
-  save = { ...save, reached: 0, deaths: 0, time: 0 }; store(); location.reload();
+  save = { ...save, reached: 0, deaths: 0, time: 0, advice: 0 }; store(); location.reload();
 };
 
 // Somebody sent you their own terms.
@@ -371,7 +405,9 @@ async function openDraft() {
   catch (e) { leaving = false; custom = null; $('gate').hidden = false; $('site').hidden = false; $('gate-p').textContent = 'The terms you were sent could not be read, which is traditional. You may use ours instead.'; return; }
   await document.fonts.load('700 20px "Courier Prime"').catch(() => {});
   $('game').hidden = false; $('b-contents').hidden = true; fit(); load(0); fit(); cv.focus();
-  for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, () => audio.start(), { once: true });
+  const evs = ['keydown', 'pointerup', 'click'];   // iPhones only allow sound from the end of a tap
+  const wake = () => { audio.start(); if (audio.running()) evs.forEach(ev => removeEventListener(ev, wake)); };
+  evs.forEach(ev => addEventListener(ev, wake));
 }
 addEventListener('hashchange', () => location.reload());
 openDraft();

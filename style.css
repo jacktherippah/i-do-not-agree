@@ -29,7 +29,7 @@ canvas:focus-visible{outline:none}
 @keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 #gate.gone{transition:transform .7s cubic-bezier(.6,0,.9,.4),opacity .7s;transform:translateY(70vh) rotate(7deg);opacity:0}
 
-#game{position:fixed;inset:0;background:var(--desk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));animation:in .5s;user-select:none;-webkit-user-select:none}
+#game{touch-action:manipulation;position:fixed;inset:0;background:var(--desk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));animation:in .5s;user-select:none;-webkit-user-select:none}
 @keyframes in{from{opacity:0}}
 #page{display:block;touch-action:none;outline:none}
 #bar{display:flex;gap:16px;align-items:center;justify-content:space-between;width:min(100%,1180px);color:#e8efe9;font-family:var(--type)}
@@ -42,7 +42,7 @@ canvas:focus-visible{outline:none}
 #touch button{min-width:68px;height:64px;border:2px solid #e8efe9aa;border-radius:10px;background:#0002;color:#fff;font:700 17px var(--type);touch-action:none;-webkit-touch-callout:none}
 #touch button.on{background:#fff4}
 @media (pointer:coarse){#touch{display:flex}}
-@media (max-width:640px){#bar{flex-direction:column;align-items:stretch;gap:6px;font-size:14px}#tools{justify-content:flex-start}}
+@media (max-width:640px){#note{min-height:4.5em}#bar{flex-direction:column;align-items:stretch;gap:6px;font-size:14px}#tools{justify-content:flex-start}}
 /* Landscape phones: controls live on the desk either side of the page, never on it */
 @media (max-height:480px) and (pointer:coarse){
 #game{padding:6px max(152px,calc(env(safe-area-inset-left) + 146px))}
@@ -65,6 +65,8 @@ dialog h2{margin:0 0 12px;font-size:22px}
 #fin{position:fixed;left:0;right:0;margin:auto;width:min(480px,calc(100vw - 48px));text-align:center;font-family:var(--type);color:var(--ink);animation:in 1.2s}
 dialog a,#fin a{color:inherit;font-family:var(--type)}
 dialog{max-height:calc(100dvh - 24px);overflow:auto}
-#fin h2{font-size:34px;margin:0 0 8px}#fin button{margin:4px}
+#fin{pointer-events:none}#fin button,#fin a{pointer-events:auto}
+#fin h2{font-size:34px;margin:0 0 8px}#fin.small{font-size:13px;line-height:1.35}#fin.small h2{font-size:21px;margin:0 0 2px}#fin.small p{margin:5px 0}#fin.small button{padding:4px 8px;font-size:13px;margin:2px}
+dialog form{position:sticky;bottom:-28px;background:#f3f5f4;padding:10px 0}#fin button{margin:4px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{body>*{display:none!important}#print{display:block!important;font:24pt var(--type);padding:3in 1in}}
