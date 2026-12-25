@@ -36,9 +36,15 @@ ta.addEventListener('beforeinput', e => {
     edit(() => { if (b > a) { wipe(a, b); ta.setSelectionRange(a, a); } else if (k.endsWith('Forward')) wipe(a, a + 1); else if (a % LINE) { wipe(a - 1, a); ta.setSelectionRange(a - 1, a - 1); } });
   } else if (k === 'historyUndo') { e.preventDefault(); back(); }
 });
-ta.addEventListener('input', () => { const at = ta.selectionStart; const v = square(rows()); if (v !== ta.value) { ta.value = v; ta.setSelectionRange(at, at); } changed(); });   // whatever a phone keyboard did, stay a grid
+// Phone keyboards compose a word in place. Let them, then put the page back and overtype the finished word.
+let ime = null;
+ta.addEventListener('compositionstart', () => { ime = [ta.value, ta.selectionStart, ta.selectionEnd]; });
+ta.addEventListener('compositionend', e => { if (!ime) return; ta.value = ime[0]; ta.setSelectionRange(ime[1], ime[2]); ime = null; type(e.data || ''); });
+ta.addEventListener('input', e => {
+  if (e.isComposing || ime) return;
+  const at = ta.selectionStart; const v = square(rows()); if (v !== ta.value) { ta.value = v; ta.setSelectionRange(at, at); } changed(); });   // whatever a phone keyboard did, stay a grid
 ta.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); back(); } });
-function back() { const u = undo.pop(); if (!u) return; ta.value = u[0]; ta.setSelectionRange(u[1], u[1]); changed(); }
+function back() { const u = undo.pop(); if (!u) return; if (u[2]) fields(u[2]); ta.value = u[0]; ta.setSelectionRange(u[1], u[1]); changed(); }
 $('undo').onclick = () => { back(); ta.focus(); };
 
 for (const [s, name] of [['§', 'clause'], ['…', 'continue clause'], ['[ NOT ]', 'boxed word'], ['[         ]', 'empty box'], ['@', 'start'], ['%', 'exit'], ['<   >', 'signature'], ['$', 'fee'], ['#', 'redaction'], ['&', 'lawyer'], ['¶', 'lawyer stops here']]) {
@@ -48,7 +54,8 @@ for (const [s, name] of [['§', 'clause'], ['…', 'continue clause'], ['[ NOT ]
 for (const [n, p] of Object.entries(MEANINGFUL)) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = n; dd.textContent = p.join(', '); $('vocab').append(dt, dd); }
 
 const current = () => clean({ title: $('title').value, copy: $('copy').value, note: $('note').value, cookies: $('cookies').checked, map: rows() });
-function show(d) { $('title').value = d.title; $('copy').value = d.copy; $('note').value = d.note || ''; $('cookies').checked = !!d.cookies; ta.value = square(d.map); undo.length = 0; changed(); }
+function fields(d) { $('title').value = d.title; $('copy').value = d.copy; $('note').value = d.note || ''; $('cookies').checked = !!d.cookies; }
+function show(d) { fields(d); ta.value = square(d.map); undo.length = 0; changed(); }
 const say = t => { $('say').textContent = t; };
 
 let worker;
@@ -68,9 +75,9 @@ for (const id of ['title', 'note', 'copy', 'cookies']) $(id).addEventListener('i
 const valid = () => { const bad = check(rows()); if (bad.length) say(bad.join(' ')); return !bad.length; };
 const url = async () => new URL('./#c=' + await pack(current()), location.href).href;
 
-$('try').onclick = async () => { if (!valid()) return; const u = new URL(await url()); u.searchParams.set('try', Date.now()); $('frame').src = u.href; $('play').showModal(); $('frame').onload = () => $('frame').contentWindow?.focus(); };
+$('try').onclick = async () => { if (!valid()) return; const u = new URL(await url()); u.searchParams.set('try', Date.now()); $('play').showModal(); $('frame').onload = () => $('frame').contentWindow?.focus(); $('frame').contentWindow.location.replace(u.href); };
 $('shut').onclick = () => $('play').close();
-$('play').addEventListener('close', () => { $('frame').src = 'about:blank'; ta.focus(); });
+$('play').addEventListener('close', () => { $('frame').contentWindow.location.replace('about:blank'); ta.focus(); });
 $('link').onclick = async () => { if (!valid()) return; const u = await url(); try { await navigator.clipboard.writeText(u); say('Link copied. The whole page is inside it, so nothing is stored anywhere.'); } catch { prompt('Copy this link:', u); } };
 $('legal').onclick = () => {
   if (worker) { changed(); return; } if (!valid()) return;
@@ -90,8 +97,8 @@ let reached = 0; try { reached = Number(JSON.parse(localStorage.getItem('idna') 
 const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; $('from').append(o); };
 add('', 'choose a page'); add('starter', 'House Rules'); add('blank', 'Blank page'); LEVELS.slice(0, reached).forEach((l, i) => add(i, l.title));
 $('from').onchange = () => {
-  const v = $('from').value; if (!v) return; $('from').value = ''; const before = ta.value;
-  show(v === 'starter' ? STARTER : v === 'blank' ? { title: '', copy: 'white', map: [] } : LEVELS[v]); undo.push([before, 0]); say('Replaced the page. Undo brings the old text back.');
+  const v = $('from').value; if (!v) return; $('from').value = ''; const before = [ta.value, 0, current()];
+  show(v === 'starter' ? STARTER : v === 'blank' ? { title: '', copy: 'white', map: [] } : LEVELS[v]); undo.push(before); say('Replaced the page. Undo brings the old text back.');
 };
 let first = STARTER; try { const d = JSON.parse(localStorage.getItem('idna-draft')); if (d) first = clean(d); } catch {}
 if (location.hash.startsWith('#c=')) try { first = await unpack(location.hash.slice(3)); } catch {}

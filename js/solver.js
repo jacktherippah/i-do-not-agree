@@ -5,9 +5,9 @@ const MOVES = [];
 for (const act of [0, 1]) for (const d of [1, -1, 0]) for (const jump of [0, 1]) MOVES.push({ left: d < 0, right: d > 0, jump: !!jump, act: !!act });
 
 export function solve(def, maxActs, cap = 3000000, fine = false) {   // fine: tell waiting apart from going nowhere, at several times the cost
-  const L = parseLevel(def), timed = L.lawyers.length || L.def.cookies || def.amendEvery;
+  const L = parseLevel(def), amends = def.map.join('').includes('AMEND'), timed = L.lawyers.length || L.def.cookies || amends;
   const key = (w, acts) => [w.px / 9 | 0, w.py / 9 | 0, Math.round(w.vy / 170), Math.round(w.vx / 130), +w.grounded, w.words, w.held, acts,
-    timed ? [w.lawyers.map(l => l.dead ? 'x' : (l.x / (fine ? 5 : 20) | 0) + '' + l.d + (l.y / 20 | 0)), L.def.cookies ? w.cookieY / (fine ? 2 : 24) | 0 : 0, +w.flip, def.amendEvery ? w.flipT * (fine ? 9 : 5) | 0 : 0] : 0].join();
+    timed ? [w.lawyers.map(l => l.dead ? 'x' : (l.x / (fine ? 5 : 20) | 0) + '' + l.d + (l.y / 20 | 0)), L.def.cookies ? w.cookieY / (fine ? 2 : 24) | 0 : 0, +w.flip, amends ? w.flipT * 9 | 0 : 0] : 0].join();
   let layer = [{ w: new World(L), acts: 0, from: null, mv: null }]; const seen = new Set(); let n = 0;
   while (layer.length && n < cap) {
     const next = [];

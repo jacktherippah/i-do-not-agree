@@ -29,7 +29,7 @@ let save = { reached: 0, deaths: 0, time: 0, app: 0, advice: 0 };
 try { save = { ...save, ...JSON.parse(localStorage.getItem('idna') || '{}') }; } catch {}
 for (const k of ['reached', 'deaths', 'time', 'app', 'advice']) if (!Number.isFinite(save[k]) || save[k] < 0) save[k] = 0;
 save.reached = Math.min(LEVELS.length, Math.floor(save.reached));
-const store = () => { try { localStorage.setItem('idna', JSON.stringify(save)); } catch {} };
+const store = () => { if (custom) return; try { localStorage.setItem('idna', JSON.stringify(save)); } catch {} };
 
 const cv = $('page'), g = cv.getContext('2d');
 let n = 0, L, w, state = 'off', stateT = 0, bits = [], shake = 0, stampText = '', walk = 0, scale = 1, dpr = 1, vw = FW, vh = FH, cam = { x: 0, y: 0 }, prev = { x: 0, y: 0 }, touchUI = false;
@@ -218,7 +218,7 @@ function tick(dt) {
     b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; b.life -= dt * 1.6; }
   if (state !== 'collapse') bits = bits.filter(b => b.life > 0);
   if (state === 'play') {
-    prev = { x: w.px, y: w.py }; walk += Math.abs(w.vx) * dt * .11; if (!L.def.free && !custom && n < END) save.time += dt;
+    prev = { x: w.px, y: w.py }; walk += Math.abs(w.vx) * dt * .11; if (!L.def.free && !custom && !demo && n < END) save.time += dt;
     const was = idle; idle = keys.left || keys.right || press.jump || press.act || L.def.free ? 0 : idle + dt;
     for (const [at, line] of IDLE) if (was < at && idle >= at) note(line);
     if (demo && (keys.left || keys.right || press.jump || press.act)) { load(n); return; }
@@ -290,14 +290,16 @@ function frame(t) {
 requestAnimationFrame(frame);
 
 /* ---------- counsel ---------- */
-let asked = 0, askedOn = -1, demo = null, routes;
+let fetching = false, asked = 0, askedOn = -1, demo = null, routes;
 async function askCounsel() {
-  if (state !== 'play' || demo) return;
+  if (state !== 'play' || demo || fetching) return;
   const h = HINTS[L.def.title]; if (custom || !h) return;
   if (askedOn !== n) { asked = 0; askedOn = n; }
   if (n < END) { save.advice++; store(); }
   if (asked < 2) { note(h[asked++]); idle = 0; labelCounsel(); return; }
-  try { routes ??= await (await fetch(new URL('./routes.json', import.meta.url))).json(); } catch { note('Counsel is in a meeting. Please try again.'); return; }
+  const at = n; fetching = true;
+  try { routes ??= await (await fetch(new URL('./routes.json', import.meta.url))).json(); } catch { note('Counsel is in a meeting. Please try again.'); return; } finally { fetching = false; }
+  if (n !== at) return;
   const path = routes.paths[L.def.title]; if (!path || state !== 'play') return;
   load(n); demo = { path, i: 0, f: 0 }; note('A demonstration, not legal advice. Press any key to take over from the start.'); labelCounsel();
 }
@@ -316,7 +318,7 @@ $('b-counsel').onclick = () => { askCounsel(); cv.focus(); };
 const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyE: 'act', KeyX: 'act', Enter: 'act' };
 addEventListener('keydown', e => {
   if (state === 'off' || $('contents').open || e.ctrlKey || e.metaKey || e.altKey) return;
-  if ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName === 'BUTTON') return;
+  if ((e.code === 'Enter' || e.code === 'Space') && e.target.closest?.('button,a')) return;
   const k = KEY[e.code];
   if (k && demo) { e.preventDefault(); load(n); return; }
   if (k) { e.preventDefault(); touchUI = false; if (k === 'left' || k === 'right') keys[k] = true; else if (!e.repeat) press[k] = true; }
