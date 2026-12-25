@@ -191,7 +191,7 @@ function draw(alpha) {
   L.clauses.forEach((c, i) => {
     const q = w.readings[i]; const row = seen[c.r] = (seen[c.r] || 0) + 1; if (row > 2) return;
     const [t, col] = q.void ? ['VOID', '#6d7078'] : q.value ? ['IN FORCE', BLUE] : ['DENIED', RED];
-    const s = 12; stamp(t, -39, c.r * CH + 15 + (row - 1) * 18, s, col, -.05);
+    const s = 12; stamp(t, -39, c.r * CH + 15 + (L.clauses.filter(z => z.r === c.r).length > 1 ? row * 14 - 21 : 0), s, col, -.05);
   });
   L.lawyers.length && w.lawyers.forEach(drawLawyer);
   for (const b of bits) { g.save(); g.globalAlpha = Math.max(0, b.life); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.col; g.fillRect(-2, -2, 4, 4); g.restore(); }
@@ -370,7 +370,20 @@ $('agree').onclick = () => {
   $('agreed-p').textContent = `You accepted ${LEVELS.length} pages in ${((performance.now() - opened) / 1000).toFixed(1)} seconds without reading them. We have already begun.`;
   $('withdraw').focus();
 };
-$('withdraw').onclick = () => { $('agreed').hidden = true; $('gate').hidden = false; $('agree').disabled = true; $('agree').textContent = 'You already agreed'; $('agree').style.opacity = .5; $('decline').focus(); };
+const HOLD = [[0, 'Your withdrawal is important to us. You are number 4,812 in the queue.'], [3.5, 'Thank you for holding. You are now number 4,813.'],
+  [7, 'Did you know that most withdrawals can be avoided by not wanting to?'], [10.5, 'You are number 1 in the queue. We have closed the queue.'], [14, 'All our letters are busy. You may use one of your own.']];
+let holding = 0;
+function hangUp() {
+  clearInterval(holding); holding = 0; $('agreed').hidden = true; $('gate').hidden = false;
+  $('agree').disabled = true; $('agree').textContent = 'You already agreed'; $('agree').style.opacity = .5; $('decline').focus();
+}
+$('withdraw').onclick = () => {
+  if (holding) return hangUp();
+  audio.start(); const t0 = performance.now(); let i = 0;
+  $('agreed-h').textContent = 'Please hold'; $('withdraw').textContent = 'Hang up';
+  const say = () => { const t = (performance.now() - t0) / 1000; if (i < HOLD.length && t >= HOLD[i][0]) $('agreed-p').textContent = HOLD[i++][1]; if (t > 18) hangUp(); };
+  holding = setInterval(say, 200); say();
+};
 $('decline').onclick = async () => {
   if (leaving) return; leaving = true; audio.start(); await document.fonts.load('700 20px "Courier Prime"').catch(() => {});
   const i = $('the-i');

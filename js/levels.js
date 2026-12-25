@@ -30,7 +30,7 @@ export const LEVELS = [
     [19, 17, fees(39)], [19, 58, '%'], [6, 40, 'fees are waived on'], [7, 40, 'days not ending in y'],
   ]) },
 { title: 'Confidentiality', copy: 'white', acts: 2,
-  note: 'A stolen word fits in any box. The law will read whatever it is told to read.',
+  note: 'A stolen word can be swapped for the word in any other box. The law will read whatever it is told to read.',
   map: page([
     [19, 3, '@'], [20, 2, 'nothing to see in this part'], [20, 29, fees(21)], [20, 50, 'or this part.'],
     [18, 16, 'subject to'], [16, 2, '§3.1 FEES SHALL BE [ FATAL ].'], [14, 8, 'and also to'],
@@ -107,7 +107,7 @@ export const LEVELS = [
     [10, 2, '§11.3 LAWYERS SHALL BE SOLID.'], [8, 2, '§11.4 I MAY JUMP.'],
     [6, 33, 'a higher level of discussion'], [5, 58, '%'],
   ]) },
-{ title: 'Amendments', copy: 'pink', acts: 2, amendEvery: 1.4,
+{ title: 'Amendments', copy: 'pink', acts: 2, amendEvery: 1.1,
   note: 'These terms may change at any time. Watch them do it.',
   map: page([
     [19, 3, '@'], [20, 2, 'We may revise anything, including this, including you, twice.'],
@@ -139,3 +139,47 @@ export const LEVELS = [
 export const BLANK = { title: '', copy: 'white', free: true, note: '', map: page([
   [3, 30, '@'], [19, 14, 'This page intentionally left blank.'],
 ]) };
+
+// Bonus pages, unlocked by finishing. Numbered §A1 and not §A.1: a full stop after a letter ends a clause.
+export const APPENDIX = [
+{ title: 'Appendix A: Definitions of Definitions', copy: 'white', acts: 3,
+  note: 'In this Appendix, words mean what they meant when you started reading the sentence.',
+  map: page([
+    [19, 1, '@'], [20, 0, '§A2 [ FEES ] SHALL BE FATAL.'],
+    [17, 15, '§A1 THE WORD [ REDACTIONS ] SHALL BE SOLID.'],
+    [20, 28, fees(14)], [20, 42, 'see over'], [20, 50, '#'.repeat(10)], [20, 60, 'fine'], [19, 62, '%'],
+    [8, 4, '§A3 I MAY JUMP.'], [10, 30, 'terms are defined where convenient'],
+  ]) },
+{ title: 'Appendix B: You Are Here', copy: 'white', acts: 5,
+  note: 'The exit is right beside you. We are required to tell you that.',
+  map: page([
+    [19, 9, '@'], [19, 2, '%'], [20, 0, `§B1 THE EXIT SHALL ${NOT} BE FATAL.`],
+    [20, 36, '[            ]'], [20, 50, 'you are there.'],
+    [16, 40, '§B2 THE EXIT SHALL'], [17, 46, '…BE [ LOCKED ].'],
+    [8, 4, '§B3 I MAY JUMP.'], [10, 24, 'most clients leave within seconds'],
+  ]) },
+{ title: 'Appendix C: Exceptions to Exceptions', copy: 'white', acts: 3,
+  note: 'Up is down, except for you, except where stated, except for counsel.',
+  map: page([
+    [19, 3, '@'], [20, 0, '§C1 I SHALL BE [ REVERSED ].'], [20, 29, 'but'],
+    [1, 0, '§C2 LAWYERS SHALL BE FATAL. §C3 LAWYERS'], [2, 0, '…SHALL BE [          ]'], [2, 22, '¶at rest¶'],
+    [2, 31, '§C4 GRAVITY MAY BE [ REVERSED ].'], [3, 25, '&'],
+    ...col(33, 7, 21, '##'), [20, 35, '§C5 REDACTIONS SHALL BE SOLID'], [19, 37, '%'],
+  ]) },
+{ title: 'Appendix D: Severability', copy: 'white', acts: 4,
+  note: 'If any clause is found to be nonsense, the remainder shall carry on as if nothing happened.',
+  map: page([
+    [19, 3, '@'], [20, 0, '§D1 REDACTIONS MAY BE [ SOLID ].'], [20, 33, 'nor is this,'],
+    [18, 0, '§D2 I MAY [ JUMP ].'], [16, 0, '§D3 FEES SHALL BE [ FATAL ].'],
+    [19, 33, fees(15)], ...col(48, 1, 21, '##'), [20, 50, 'nor, we admit,'],
+    [18, 20, '§D4 EXIT MAY BE'], [18, 50, '[LOCKED]'], [19, 62, '%'], [12, 6, 'no box may be left blank'],
+  ]) },
+{ title: 'Appendix E: Order of Precedence', copy: 'white', acts: 4,
+  note: 'Where two clauses conflict, the one that says no shall prevail. It always has.',
+  map: page([
+    [19, 3, '@'], [20, 0, '§E2 I MAY [ JUMP ].'], [18, 4, '§E1 FEES SHALL [ RISE ].'], [20, 20, 'and no higher'],
+    [3, 0, '#'.repeat(64)], ...col(33, 7, 21, '##'),
+    [5, 5, '§E3 LAWYERS SHALL [ RISE ].'], [5, 35, '§E4 I SHALL NOT [      ].'],
+    [20, 35, '§E5 REDACTIONS SHALL BE SOLID'], [19, 58, '%'],
+  ]) },
+];

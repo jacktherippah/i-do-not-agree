@@ -27,7 +27,7 @@ Write a page in the [drafting office](https://jacktherippah.github.io/i-do-not-a
 ## How it works
 
 - `js/engine.js` reads each clause as *subject, modal, NOT?, property* and turns it into physics. It never touches the DOM.
-- `js/levels.js` holds the pages as text on a 64 by 22 grid.
+- `js/levels.js` holds the pages and the appendix as text on a 64 by 22 grid.
 - `js/main.js` draws everything and runs the suspiciously normal website.
 - `js/audio.js` synthesises the typewriter, the rubber stamp and the hold music.
 - `js/solver.js` plays pages by brute force. The drafting office runs it in a worker as "Legal".
