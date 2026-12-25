@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft your own terms</title>
+<meta name="description" content="Write a page of I DO NOT AGREE, have Legal check it can be escaped, and send it to someone.">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="draft.css">
+</head>
+<body class="draft">
+<header><h1>Draft your own terms</h1><a href="./">Back to theirs</a></header>
+<main>
+  <section id="desk">
+    <div class="fields">
+      <label>Title <input id="title" maxlength="34" autocomplete="off"></label>
+      <label>Paper <select id="copy"><option>white</option><option>canary</option><option>pink</option><option>goldenrod</option></select></label>
+      <label>Start from <select id="from"></select></label>
+      <label class="tick"><input type="checkbox" id="cookies"> Cookies wait below</label>
+    </div>
+    <div id="stamps" role="group" aria-label="Insert at the cursor"></div>
+    <div id="sheet"><textarea id="map" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="The page, 64 columns by 22 rows"></textarea></div>
+    <label class="wide">Dry remark shown under the page <input id="note" maxlength="140" autocomplete="off"></label>
+    <div class="go"><button id="try">Try it</button><button id="legal">Have Legal check it</button><button id="link">Copy link</button><button id="undo">Undo</button></div>
+    <p id="say" role="status"></p>
+  </section>
+  <aside>
+    <h2>How your clauses read</h2>
+    <ul id="readings"></ul>
+    <h2>Words the law understands</h2>
+    <p>A clause starts with § and ends at a full stop. It needs a subject, then MAY or SHALL, then a property. NOT reverses it. Anything else is void.</p>
+    <dl id="vocab"></dl>
+    <p>Any word in a box can be stolen. I may not jump unless a clause says so. I can climb two rows and clear about seven columns.</p>
+  </aside>
+</main>
+<dialog id="play"><button id="shut">Stop playing</button><iframe id="frame" title="Your page, playable"></iframe></dialog>
+<script type="module" src="js/draft.js"></script>
+</body>
+</html>

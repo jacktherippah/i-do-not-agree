@@ -1,7 +1,11 @@
 import { CW, CH, COLS, ROWS, W, H, TOP, parseLevel, World } from './engine.js';
-import { LEVELS, BLANK } from './levels.js';
+import * as Pages from './levels.js';
+import { unpack } from './draft-format.js';
 import * as audio from './audio.js';
-const { sfx } = audio;
+const { sfx } = audio, { LEVELS, BLANK } = Pages, APPENDIX = Pages.APPENDIX || [];
+const END = LEVELS.length, APP = END + 1;       // page order: the agreement, the blank page, the appendix
+let custom = null;                              // a page somebody drafted and sent as a link
+const defAt = i => custom || (i < END ? LEVELS[i] : i === END ? BLANK : APPENDIX[i - APP]);
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -20,9 +24,9 @@ const SAY = {
   kill: 'Counsel has been held harmless, permanently.',
 };
 
-let save = { reached: 0, deaths: 0, time: 0 };
+let save = { reached: 0, deaths: 0, time: 0, app: 0 };
 try { save = { ...save, ...JSON.parse(localStorage.getItem('idna') || '{}') }; } catch {}
-for (const k of ['reached', 'deaths', 'time']) if (!Number.isFinite(save[k]) || save[k] < 0) save[k] = 0;
+for (const k of ['reached', 'deaths', 'time', 'app']) if (!Number.isFinite(save[k]) || save[k] < 0) save[k] = 0;
 save.reached = Math.min(LEVELS.length, Math.floor(save.reached));
 const store = () => { try { localStorage.setItem('idna', JSON.stringify(save)); } catch {} };
 
@@ -36,13 +40,13 @@ function note(t) {
   $('note').classList.toggle('show', !!t); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('show'), 5000);   // only fades on landscape phones
 }
 function load(i) {
-  n = i; const def = i < LEVELS.length ? LEVELS[i] : BLANK;
+  n = i; const def = defAt(i);
   L = parseLevel(def); w = new World(L); bits = []; state = 'play'; stateT = 0; press = {};
   prev = { x: w.px, y: w.py }; cam.x = cam.y = NaN;
   note(def.note); if (!def.free) audio.playMusic();
   document.title = pageTitle(); idle = 0;
 }
-const pageTitle = () => n < LEVELS.length ? `Terms of Service, page ${n + 1} of ${LEVELS.length}` : 'I';
+const pageTitle = () => custom ? custom.title : n >= APP ? defAt(n).title : n < END ? `Terms of Service, page ${n + 1} of ${LEVELS.length}` : 'I';
 // Standing still is a legal act.
 const IDLE = [[18, 'Silence constitutes acceptance.'], [30, 'You have been silent for thirty seconds. That is quite a lot of acceptance.'], [48, 'Take your time. It is ours now.']];
 let idle = 0;
@@ -126,13 +130,13 @@ function draw(alpha) {
   const jx = shake && !calm ? (Math.random() - .5) * shake : 0, jy = shake && !calm ? (Math.random() - .5) * shake : 0;
   let slide = 0;
   const paper = PAPER[L.def.copy];
-  if (state === 'turn') { slide = calm ? 0 : Math.max(0, stateT - .55) ** 2 * -4200; g.fillStyle = PAPER[(LEVELS[n + 1] || BLANK).copy]; g.fillRect(0, 0, vw, vh); }
+  if (state === 'turn') { slide = calm ? 0 : Math.max(0, stateT - .55) ** 2 * -4200; g.fillStyle = PAPER[(custom || n + 1 >= APP + APPENDIX.length ? BLANK : defAt(n + 1)).copy]; g.fillRect(0, 0, vw, vh); }
   g.translate(-cam.x + jx, -cam.y + jy + slide);
   g.fillStyle = paper; g.fillRect(-ML, -MT, FW, FH);
   g.fillStyle = DESK; for (const hy of [.2, .8]) { g.beginPath(); g.arc(-ML + 17, H * hy, 8, 0, 7); g.fill(); }
   if (!L.def.free) {
-    font(16); text(`${n + 1}. ${L.def.title.toUpperCase()}`, 28, -30, INK);
-    text(`PAGE ${n + 1} OF ${LEVELS.length}`, W, -30, INK, 'right');
+    font(16); text(`${custom || n >= APP ? '' : n + 1 + '. '}${L.def.title.toUpperCase()}`, 28, -30, INK);
+    text(custom ? 'UNOFFICIAL AMENDMENT' : n >= APP ? `APPENDIX PAGE ${n - APP + 1} OF ${APPENDIX.length}` : `PAGE ${n + 1} OF ${END}`, W, -30, INK, 'right');
     g.fillStyle = INK; g.fillRect(28, -20, W - 28, 1.5);
   }
   if (state === 'collapse') { for (const b of bits) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); font(23); text(b.ch, 0, 8, b.col, 'center'); g.restore(); } drawI(x, y, false, '', false); return; }
@@ -210,7 +214,7 @@ function tick(dt) {
     b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; b.life -= dt * 1.6; }
   if (state !== 'collapse') bits = bits.filter(b => b.life > 0);
   if (state === 'play') {
-    prev = { x: w.px, y: w.py }; walk += Math.abs(w.vx) * dt * .11; if (!L.def.free) save.time += dt;
+    prev = { x: w.px, y: w.py }; walk += Math.abs(w.vx) * dt * .11; if (!L.def.free && !custom && n < END) save.time += dt;
     const was = idle; idle = keys.left || keys.right || press.jump || press.act || L.def.free ? 0 : idle + dt;
     for (const [at, line] of IDLE) if (was < at && idle >= at) note(line);
     w.step(dt, { left: keys.left, right: keys.right, jump: press.jump, act: press.act }); press = {};
@@ -220,16 +224,21 @@ function tick(dt) {
       if (SAY[e]) note(SAY[e]);
       if (e === 'take' || e === 'place') burst(w.px + 5, w.py + 22, INK);
       if (e === 'kill') burst(w.px + 5, w.py + 8, RED, 30);
-      if (e === 'die') { if (L.def.free) { load(LEVELS.length); return; } save.deaths++; store(); state = 'dead'; stateT = 0; shake = 14; burst(w.px + 5, w.py + 10, '#0b0f1c', 24); note(BREACH[w.dead]); }
+      if (e === 'die') { if (L.def.free) { load(n); return; } if (!custom && n < END) save.deaths++; store(); state = 'dead'; stateT = 0; shake = 14; burst(w.px + 5, w.py + 10, '#0b0f1c', 24); note(BREACH[w.dead]); }
       if (e === 'win') {
-        stateT = 0; save.reached = Math.max(save.reached, n + 1); store();
-        if (n === LEVELS.length - 1) sign(); else { state = 'turn'; stampText = 'DECLINED'; setTimeout(() => sfx.stamp(), 90); }
+        stateT = 0; if (custom) {} else if (n < END) save.reached = Math.max(save.reached, n + 1); else save.app = Math.max(save.app, n - APP + 1);
+        store();
+        if (!custom && n === END - 1) sign(); else { state = 'turn'; stampText = 'DECLINED'; setTimeout(() => sfx.stamp(), 90); }
       }
     }
   } else {
     prev = { x: w.px, y: w.py }; press = {};
     if (state === 'dead' && stateT > .75) { const keep = $('note').textContent; load(n); note(keep); }
-    if (state === 'turn' && stateT > 1.15) load(n + 1);
+    if (state === 'turn' && stateT > 1.15) {
+      if (custom) { state = 'done'; showFin('custom'); }
+      else if (n === APP + APPENDIX.length - 1) { load(END); showFin('appendix'); }
+      else load(n + 1);
+    }
     if (state === 'signed' && stateT > 2) collapse();
   }
 }
@@ -246,7 +255,16 @@ function collapse() {
   $('game').classList.add('done');
   setTimeout(() => { load(LEVELS.length); showFin(); }, 4300);
 }
-function showFin() {
+function showFin(kind) {
+  const link = $('fin-more');
+  $('fin-h').textContent = kind === 'custom' ? 'Declined.' : kind === 'appendix' ? 'Appendix removed.' : 'Agreement void.';
+  $('share').hidden = !!kind; $('again').textContent = kind === 'custom' ? 'Decline it again' : 'Read it again';
+  $('again').hidden = kind === 'appendix'; $('appendix').hidden = !!kind || !APPENDIX.length;
+  link.textContent = kind === 'custom' ? 'Draft your own terms' : 'Draft terms for someone else'; link.hidden = window.parent !== window;
+  if (kind) {
+    $('fin-p').textContent = kind === 'custom' ? `You have escaped “${custom.title}”. The author has been notified, spiritually.` : 'You have declined the appendix as well. There is nothing left to refuse. Perhaps write something.';
+    fit(); $('fin').hidden = false; return;
+  }
   const m = Math.floor(save.time / 60), s = Math.floor(save.time % 60);
   $('fin-p').textContent = `You declined all ${LEVELS.length} pages in ${m}:${String(s).padStart(2, '0')}, with ${save.deaths} ${save.deaths === 1 ? 'breach' : 'breaches'} of contract. Nothing further is required of you. You may jump.`;
   fit(); $('fin').hidden = false;
@@ -257,7 +275,8 @@ function frame(t) {
   requestAnimationFrame(frame);
   const paused = $('contents').open; const d = Math.min(.1, (t - last) / 1000); last = t; if (state === 'off') return;
   if (!paused) { acc += d; while (acc >= DT) { tick(DT); acc -= DT; } }
-  draw(paused ? 1 : acc / DT);
+  if (state !== 'done') draw(paused ? 1 : acc / DT);
+  else { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAPER.white; g.fillRect(0, 0, cv.width, cv.height); }
 }
 requestAnimationFrame(frame);
 
@@ -292,12 +311,15 @@ function toggleSound() { sound = !sound; audio.setMuted(!sound); $('b-sound').te
 $('b-sound').onclick = () => { toggleSound(); cv.focus(); };
 $('b-restart').onclick = () => { if (state === 'play') load(n); cv.focus(); };
 $('b-contents').onclick = openContents;
+$('appendix').onclick = () => { $('fin').hidden = true; load(APP); cv.focus(); };
 $('b-view').onclick = () => { overview = !overview; fit(); cam.x = cam.y = NaN; cv.focus(); };
 function openContents() {
-  if (state !== 'play') return; letGo();
-  $('toc').replaceChildren(...LEVELS.map((l, i) => {
-    const li = document.createElement('li'), b = document.createElement('button'), open = i <= save.reached;
-    b.append(`${i + 1}. ${open ? l.title : '█'.repeat(l.title.length)}`, document.createElement('i'), String(i + 1)); b.disabled = !open;
+  if (state !== 'play' || custom) return; letGo();
+  const all = LEVELS.map((l, i) => [l, i, i <= save.reached, i + 1]);
+  if (save.reached >= END) APPENDIX.forEach((l, i) => all.push([l, APP + i, i <= save.app, 'App.']));
+  $('toc').replaceChildren(...all.map(([l, i, open, num]) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.append(`${i < END ? num + '. ' : ''}${open ? l.title : '█'.repeat(Math.min(22, l.title.length))}`, document.createElement('i'), String(num)); b.disabled = !open;
     if (!open) b.setAttribute('aria-label', `Page ${i + 1}, not yet reached`);
     b.onclick = () => { $('contents').close(); $('fin').hidden = true; load(i); }; li.append(b); return li;
   }));
@@ -336,7 +358,23 @@ $('share').onclick = async () => {
   const t = `I DO NOT AGREE\nDeclined ${LEVELS.length} pages of terms in ${m}:${s} with ${save.deaths} ${save.deaths === 1 ? 'breach' : 'breaches'} of contract.\n${location.href.split(/[?#]/)[0]}`;
   try { await navigator.clipboard.writeText(t); $('share').textContent = 'Copied'; } catch { prompt('Copy this:', t); }
 };
-$('again').onclick = () => { save = { reached: 0, deaths: 0, time: 0 }; store(); location.reload(); };
+$('again').onclick = () => {
+  if (custom) { $('fin').hidden = true; load(0); cv.focus(); return; }
+  save = { ...save, reached: 0, deaths: 0, time: 0 }; store(); location.reload();
+};
+
+// Somebody sent you their own terms.
+async function openDraft() {
+  if (!location.hash.startsWith('#c=')) return;
+  leaving = true; $('gate').hidden = true; $('site').hidden = true;
+  try { custom = await unpack(location.hash.slice(3)); }
+  catch (e) { leaving = false; custom = null; $('gate').hidden = false; $('site').hidden = false; $('gate-p').textContent = 'The terms you were sent could not be read, which is traditional. You may use ours instead.'; return; }
+  await document.fonts.load('700 20px "Courier Prime"').catch(() => {});
+  $('game').hidden = false; $('b-contents').hidden = true; fit(); load(0); fit(); cv.focus();
+  for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, () => audio.start(), { once: true });
+}
+addEventListener('hashchange', () => location.reload());
+openDraft();
 
 console.log('%cBy opening this console you accept the Developer Addendum.', 'font:16px monospace');
 if (location.hash === '#test') window.__t = { get w() { return w; }, get state() { return state; }, get n() { return n; }, load, keys, set press(v) { press = v; }, tick, draw, get save() { return save; } };

@@ -26,7 +26,7 @@
 
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-h">
   <h2 id="gate-h">We’ve updated our Terms</h2>
-  <p>To continue, please confirm that you have read and accept our revised Terms of Service. It’s only <span id="gate-n">14</span> pages.</p>
+  <p id="gate-p">To continue, please confirm that you have read and accept our revised Terms of Service. It’s only <span id="gate-n">14</span> pages.</p>
   <button id="agree">I agree</button>
   <button id="decline" aria-label="I do not agree"><span id="the-i">I</span> do not agree</button>
 </div>
@@ -48,12 +48,13 @@
   <div id="touch"><div><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button></div><div><button data-k="act" aria-label="Take or place word">Word</button><button data-k="jump" aria-label="Jump">Jump</button></div></div>
 </div>
 
-<dialog id="contents"><h2>Table of contents</h2><ol id="toc"></ol><p class="keys">Arrows or A D to move. Space to jump. E to take or place a word. R to restart. M for sound.</p><form method="dialog"><button>Back to the page</button></form></dialog>
+<dialog id="contents"><h2>Table of contents</h2><ol id="toc"></ol><p class="keys">Arrows or A D to move. Space to jump. E to take or place a word. R to restart. M for sound.</p><form method="dialog"><button>Back to the page</button> <a href="draft.html">Draft your own terms</a></form></dialog>
 
 <div id="fin" hidden>
-  <h2>Agreement void.</h2>
+  <h2 id="fin-h">Agreement void.</h2>
   <p id="fin-p"></p>
-  <button id="share">Copy result</button><button id="again">Read it again</button>
+  <button id="share">Copy result</button><button id="again">Read it again</button><button id="appendix" hidden>Read the appendix</button>
+  <p><a id="fin-more" href="draft.html">Draft terms for someone else</a></p>
 </div>
 <p id="print">Nice try. You may not have a copy.</p>
 <noscript><p style="position:fixed;bottom:0;padding:1em;background:#fff">These terms require JavaScript.</p></noscript>

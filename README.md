@@ -17,12 +17,18 @@ That's you. The rest of the game takes place inside the contract. The words are 
 
 It works on phones too. It has no dependencies, build step or tracking, and the company is not real.
 
+## Draft your own terms
+
+Write a page in the [drafting office](https://jacktherippah.github.io/i-do-not-agree/draft.html), have Legal check that it can be escaped, and send someone the link. The whole page is stored inside the link, so there is no server.
+
 ## How it works
 
 - `js/engine.js` reads each clause as *subject, modal, NOT?, property* and turns it into physics. It never touches the DOM.
 - `js/levels.js` holds the pages as text on a 64 by 22 grid.
 - `js/main.js` draws everything and runs the suspiciously normal website.
 - `js/audio.js` synthesises the typewriter, the rubber stamp and the hold music.
+- `js/solver.js` plays pages by brute force. The drafting office runs it in a worker as "Legal".
+- `js/draft-format.js` packs a page into a link, and treats every incoming link as hostile.
 - `tools/solve.mjs` plays every page by brute force and finds the fewest word-thefts that beat it. If a page can be beaten with fewer than intended, it fails.
 
 ```sh

@@ -7,7 +7,7 @@ const AMEND_EVERY = 2;
 export const NOUNS = ['I', 'FEES', 'LAWYERS', 'REDACTIONS', 'GRAVITY', 'EXIT', 'COOKIES', 'COMPANY'];
 export const PROPS = ['JUMP', 'FATAL', 'SOLID', 'REVERSED', 'LOCKED', 'RISE', 'AMEND', 'AGREE'];
 const MODALS = ['MAY', 'SHALL'];
-const MEANINGFUL = {
+export const MEANINGFUL = {
   I: ['JUMP', 'FATAL', 'REVERSED', 'LOCKED', 'AMEND', 'RISE', 'AGREE'],
   FEES: ['FATAL', 'SOLID'],
   LAWYERS: ['FATAL', 'SOLID', 'JUMP', 'REVERSED', 'LOCKED'],
@@ -31,7 +31,7 @@ export function parseLevel(def) {
     const flush = () => { if (word && tokens) tokens.push(word); word = ''; };
     for (let c = 0; c < COLS; c++) {
       const ch = line[c];
-      if (ch === '[' || ch === '<') {
+      if ((ch === '[' || ch === '<') && line.indexOf(ch === '[' ? ']' : '>', c) > 0) {
         flush();
         const end = line.indexOf(ch === '[' ? ']' : '>', c);
         const slot = { r, c, w: end - c + 1, word: line.slice(c + 1, end).trim(), i: L.slots.length };
@@ -47,7 +47,7 @@ export function parseLevel(def) {
       else if (ch !== ' ') {
         cells[c] = ch;
         if (ch === '§') { flush(); tokens = []; L.clauses.push({ r, tokens }); }
-        else if (ch === '…') { flush(); tokens = L.clauses.at(-1).tokens; }   // clause continues on this line
+        else if (ch === '…') { flush(); tokens = L.clauses.at(-1)?.tokens ?? null; }   // clause continues on this line
         else if (/[A-Za-z]/.test(ch)) word += ch; else flush();
         if (ch === '.' && !/[0-9]/.test(line[c - 1])) tokens = null;                     // full stop ends a clause
         continue;
